@@ -50,8 +50,9 @@
             text-align: right;
             color: #2f3542;
         }
-        
+
         #patient-title { border-right-color: #10ac84; }
+        #notes-title { border-right-color: #f39c12; }
 
         /* שורת המטפלים העליונה */
         .caregivers-grid {
@@ -82,7 +83,7 @@
         /* צבעים ייחודיים למטפלים */
         .circle-btn[data-name="אלכס"] { background: linear-gradient(135deg, #3498db, #2980b9); }
         .circle-btn[data-name="איהב"] { background: linear-gradient(135deg, #9b59b6, #8e44ad); }
-        .circle-btn[data-name=""] { background: linear-gradient(135deg, #e67e22, #d35400); }
+        .circle-btn[data-name="ליאור"] { background: linear-gradient(135deg, #e67e22, #d35400); }
         .circle-btn[data-name="אמאני"] { background: linear-gradient(135deg, #10ac84, #0b8462); }
         .circle-btn[data-name="אלאא"] { background: linear-gradient(135deg, #11144c, #2d3294); }
         .circle-btn[data-name="אחר"] { background: linear-gradient(135deg, #747d8c, #2f3542); }
@@ -93,13 +94,13 @@
             box-shadow: 0 8px 20px rgba(46, 213, 115, 0.4);
         }
 
-        /* גריד רחב לכל המטופלים מהתמונה */
+        /* גריד רחב לכל המטופלים */
         .patients-grid {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
             gap: 12px;
             margin-bottom: 30px;
-            max-height: 400px; 
+            max-height: 400px;
             overflow-y: auto;
             padding: 10px;
             background: #f8f9fa;
@@ -129,6 +130,53 @@
             box-shadow: 0 4px 12px rgba(46, 125, 50, 0.2);
         }
 
+        /* אזור הערות */
+        #notes-section {
+            display: none;
+            margin-bottom: 25px;
+        }
+
+        .notes-grid {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 15px;
+        }
+
+        .note-btn {
+            background: #ffffff;
+            border: 2px solid #ced6e0;
+            padding: 16px 24px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            border-radius: 14px;
+            cursor: pointer;
+            color: #2f3542;
+            transition: all 0.15s ease;
+            user-select: none;
+        }
+
+        .note-btn.selected {
+            background: linear-gradient(135deg, #fff3cd, #ffe08a);
+            border-color: #f39c12;
+            color: #7a4b00;
+            box-shadow: 0 4px 12px rgba(243, 156, 18, 0.3);
+        }
+
+        #note-other-text {
+            display: none;
+            width: 100%;
+            max-width: 600px;
+            box-sizing: border-box;
+            padding: 14px;
+            font-size: 1.1rem;
+            font-family: inherit;
+            border: 2px solid #f39c12;
+            border-radius: 12px;
+            direction: rtl;
+        }
+
         /* כפתורי פעולה */
         .action-btn {
             width: 100%;
@@ -141,19 +189,19 @@
             transition: all 0.3s ease;
         }
 
-        #btn-start { 
-            background-color: #a4b0be; 
-            cursor: not-allowed; 
+        #btn-start {
+            background-color: #a4b0be;
+            cursor: not-allowed;
             display: block;
         }
-        
-        #btn-start.ready { 
+
+        #btn-start.ready {
             background: linear-gradient(135deg, #2ecc71, #27ae60);
             cursor: pointer;
             box-shadow: 0 8px 20px rgba(46, 204, 113, 0.3);
         }
-        
-        #btn-end { 
+
+        #btn-end {
             background: linear-gradient(135deg, #ff4757, #ff6b81);
             display: none;
             cursor: pointer;
@@ -228,6 +276,19 @@
         </div>
     </div>
 
+    <!-- הערות - מופיע בזמן הטיפול, לפני סיום -->
+    <div id="notes-section">
+        <h2 id="notes-title">הערות (אפשר לבחור כמה)</h2>
+        <div class="notes-grid">
+            <button class="note-btn" data-note="שלשול">שלשול</button>
+            <button class="note-btn" data-note="עצירות">עצירות</button>
+            <button class="note-btn" data-note="פספס על הבגדים">פספס על הבגדים</button>
+            <button class="note-btn" data-note="חסר החלפה (בגדים/טיטול)">חסר החלפה (בגדים/טיטול)</button>
+            <button class="note-btn" data-note="אחר" id="note-other-btn">אחר</button>
+        </div>
+        <input type="text" id="note-other-text" placeholder="פרט/י הערה...">
+    </div>
+
     <button id="btn-start" class="action-btn" onclick="startCare()" disabled>▶ התחל טיפול (נכנסנו)</button>
     <button id="btn-end" class="action-btn" onclick="endCare()">■ סיום טיפול (יוצאים)</button>
 
@@ -257,12 +318,46 @@ const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlMlycUcIRTh
                 checkSelections();
             });
         });
+
+        // הערות - בחירה מרובה (לחיצה נוספת מבטלת)
+        document.querySelectorAll('.note-btn').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                this.classList.toggle('selected');
+                if (this.id === 'note-other-btn') {
+                    const input = document.getElementById('note-other-text');
+                    const on = this.classList.contains('selected');
+                    input.style.display = on ? 'inline-block' : 'none';
+                    if (on) input.focus(); else input.value = '';
+                }
+            });
+        });
     });
+
+    function getSelectedNotes() {
+        const notes = [];
+        document.querySelectorAll('.note-btn.selected').forEach(function(btn) {
+            const note = btn.getAttribute('data-note');
+            if (note === 'אחר') {
+                const text = document.getElementById('note-other-text').value.trim();
+                notes.push(text ? 'אחר: ' + text : 'אחר');
+            } else {
+                notes.push(note);
+            }
+        });
+        return notes.join(', ');
+    }
+
+    function clearNotes() {
+        document.querySelectorAll('.note-btn').forEach(b => b.classList.remove('selected'));
+        const input = document.getElementById('note-other-text');
+        input.value = '';
+        input.style.display = 'none';
+    }
 
     function checkSelections() {
         const statusBox = document.getElementById('status-box');
         const startBtn = document.getElementById('btn-start');
-        
+
         if (sessionData.caregiver && sessionData.patient) {
             startBtn.disabled = false;
             startBtn.classList.add('ready');
@@ -282,11 +377,12 @@ const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlMlycUcIRTh
         if (!sessionData.caregiver || !sessionData.patient) return;
 
         sessionData.startTime = new Date();
-        
+
         document.getElementById('selection-screen').style.display = 'none';
         document.getElementById('btn-start').style.display = 'none';
+        document.getElementById('notes-section').style.display = 'block';
         document.getElementById('btn-end').style.display = 'block';
-        
+
         const statusBox = document.getElementById('status-box');
         statusBox.innerHTML = `⚠️ <strong>טיפול בעיצומו:</strong> ${sessionData.caregiver} מטפל/ת כעת ב-${sessionData.patient}`;
         statusBox.classList.add('running-mode');
@@ -295,9 +391,10 @@ const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlMlycUcIRTh
     function endCare() {
         sessionData.endTime = new Date();
         document.getElementById('btn-end').style.display = 'none';
-        
+        document.getElementById('notes-section').style.display = 'none';
+
         const statusBox = document.getElementById('status-box');
-        statusBox.className = ""; 
+        statusBox.className = "";
         statusBox.innerText = "🔄 שומר נתונים באקסל, אנא המתן...";
 
         const durationMin = ((sessionData.endTime - sessionData.startTime) / 60000).toFixed(1);
@@ -307,7 +404,8 @@ const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlMlycUcIRTh
             patient: sessionData.patient,
             startTime: sessionData.startTime.toLocaleString('he-IL'),
             endTime: sessionData.endTime.toLocaleString('he-IL'),
-            duration: durationMin
+            duration: durationMin,
+            notes: getSelectedNotes()
         };
 
         fetch(GOOGLE_SCRIPT_URL, {
@@ -323,6 +421,7 @@ const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlMlycUcIRTh
         .catch(err => {
             alert("שגיאה בתקשורת. נסה שנית.");
             document.getElementById('btn-end').style.display = 'block';
+            document.getElementById('notes-section').style.display = 'block';
         });
     }
 
@@ -330,13 +429,15 @@ const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxlMlycUcIRTh
         sessionData = { caregiver: "", patient: "", startTime: null, endTime: null };
         document.querySelectorAll('.circle-btn').forEach(btn => btn.classList.remove('selected'));
         document.querySelectorAll('.patient-btn').forEach(btn => btn.classList.remove('selected'));
-        
+        clearNotes();
+
         const startBtn = document.getElementById('btn-start');
         startBtn.disabled = true;
         startBtn.classList.remove('ready');
-        
+
         document.getElementById('selection-screen').style.display = 'block';
-        document.getElementById('btn-start').style.display = 'block'; 
+        document.getElementById('notes-section').style.display = 'none';
+        document.getElementById('btn-start').style.display = 'block';
         document.getElementById('btn-end').style.display = 'none';
         document.getElementById('status-box').innerText = "אנא בחר מטפל ומטופל כדי להתחיל.";
     }
